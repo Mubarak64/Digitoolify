@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Digitoolify</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0a0e27, #151932, #1a1f3a);
+            min-height: 100vh;
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .glass-dark {
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #f5576c 75%, #fda085 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .sidebar-item {
+            transition: all 0.3s ease;
+        }
+        
+        .sidebar-item:hover {
+            background: rgba(59, 130, 246, 0.1);
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .sidebar-item.active {
+            background: rgba(59, 130, 246, 0.2);
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .form-input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .form-input:focus {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #3b82f6;
+            outline: none;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #1e40af);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            transform: scale(1.05);
+        }
+        
+        .table-row:hover {
+            background: rgba(59, 130, 246, 0.05);
+        }
+        
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .toast {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body class="text-white">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="glass-dark rounded-2xl p-8 max-w-md w-full">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-shield-alt text-2xl text-white"></i>
+                </div>
+                <h1 class="text-3xl font-bold gradient-text mb-2">Admin Panel</h1>
+                <p class="text-gray-400">Digitoolify Management System</p>
+            </div>
+            
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Email</label>
+                    <input 
+                        type="email" 
+                        id="emailInput"
+                        placeholder="admin@digitoolify.com"
+                        class="form-input w-full px-4 py-3 rounded-lg text-white"
+                        required
+                    >
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2">Password</label>
+                    <input 
+                        type="password" 
+                        id="passwordInput"
+                        placeholder="Enter your password"
+                        class="form-input w-full px-4 py-3 rounded-lg text-white"
+                        required
+                    >
+                </div>
+                
+                <button 
+                    type="submit"
+                    class="btn-primary w-full py-3 rounded-lg font-semibold text-white"
+                >
+                    <i class="fas fa-sign-in-alt mr-2"></i>Sign In
+                </button>
+            </form>
+            
+            <div id="loginError" class="mt-4 p-3 bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 hidden">
+                <i class="fas fa-exclamation-circle mr-2"></i>
+                <span id="loginErrorText">Invalid credentials</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="dashboardScreen" class="hidden">
+        <div class="flex h-screen">
+            <!-- Sidebar -->
+            <aside class="w-64 glass-dark border-r border-white/10">
+                <div class="p-6">
+                    <div class="flex items-center space-x-3 mb-8">
+                        <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-download text-white"></i>
+                        </div>
+                        <h1 class="text-xl font-bold gradient-text">Digitoolify</h1>
+                    </div>
+                    
+                    <nav class="space-y-2">
+                        <button 
+                            onclick="showSection('apps')"
+                            class="sidebar-item active w-full text-left px-4 py-3 rounded-lg flex items-center space-x-3"
+                            id="appsTab"
+                        >
+                            <i class="fas fa-mobile-alt"></i>
+                            <span>App Management</span>
+                        </button>
+                        
+                        <button 
+                            onclick="showSection('settings')"
+                            class="sidebar-item w-full text-left px-4 py-3 rounded-lg flex items-center space-x-3"
+                            id="settingsTab"
+                        >
+                            <i class="fas fa-cog"></i>
+                            <span>Site Settings</span>
+                        </button>
+                        
+                        <button 
+                            onclick="logout()"
+                            class="sidebar-item w-full text-left px-4 py-3 rounded-lg flex items-center space-x-3 text-red-400"
+                        >
+                            <i class="fas fa-sign-out-alt"></i>
+                            <span>Logout</span>
+                        </button>
+                    </nav>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 overflow-y-auto">
+                <!-- Header -->
+                <header class="glass-dark border-b border-white/10 px-6 py-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-2xl font-bold">Admin Dashboard</h2>
+                        <div class="flex items-center space-x-4">
+                            <span class="text-sm text-gray-400">Welcome back</span>
+                            <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
+                                <i class="fas fa-user text-sm"></i>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Apps Section -->
+                <section id="appsSection" class="p-6">
+                    <div class="mb-6">
+                        <h3 class="text-xl font-bold mb-4">Add New App</h3>
+                        <form id="appForm" class="glass-dark rounded-xl p-6 space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">App Name</label>
+                                    <input 
+                                        type="text" 
+                                        id="appName"
+                                        placeholder="e.g., WhatsApp Plus"
+                                        class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                        required
+                                    >
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Version</label>
+                                    <input 
+                                        type="text" 
+                                        id="appVersion"
+                                        placeholder="e.g., v2.24.1"
+                                        class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                    >
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">APK Logo URL</label>
+                                    <input 
+                                        type="url" 
+                                        id="appLogoUrl"
+                                        placeholder="https://example.com/logo.png"
+                                        class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                    >
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium mb-2">Unlock Password</label>
+                                    <input 
+                                        type="text" 
+                                        id="appPassword"
+                                        placeholder="Unique password for this app"
+                                        class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                        required
+                                    >
+                                </div>
+                                
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium mb-2">APK Download Link</label>
+                                    <input 
+                                        type="url" 
+                                        id="appDownloadUrl"
+                                        placeholder="https://example.com/app.apk"
+                                        class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                        required
+                                    >
+                                </div>
+                            </div>
+                            
+                            <button 
+                                type="submit"
+                                id="appSubmitBtn"
+                                class="btn-primary px-6 py-2 rounded-lg font-semibold text-white"
+                            >
+                                <i class="fas fa-plus mr-2"></i>Add App
+                            </button>
+                            <button 
+                                type="button"
+                                id="cancelEditBtn"
+                                onclick="cancelEdit()"
+                                class="hidden ml-3 px-6 py-2 rounded-lg font-semibold text-white bg-gray-600 hover:bg-gray-700 transition-colors"
+                            >
+                                <i class="fas fa-times mr-2"></i>Cancel
+                            </button>
+                        </form>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xl font-bold mb-4">Existing Apps</h3>
+                        <div class="glass-dark rounded-xl overflow-hidden">
+                            <div id="appsLoading" class="p-8 text-center">
+                                <div class="spinner mx-auto mb-4"></div>
+                                <p class="text-gray-400">Loading apps...</p>
+                            </div>
+                            
+                            <div id="appsTable" class="hidden">
+                                <table class="w-full">
+                                    <thead class="border-b border-white/10">
+                                        <tr>
+                                            <th class="text-left p-4">App</th>
+                                            <th class="text-left p-4">Version</th>
+                                            <th class="text-left p-4">Password</th>
+                                            <th class="text-left p-4">Status</th>
+                                            <th class="text-left p-4">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="appsTableBody">
+                                        <!-- Apps will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Settings Section -->
+                <section id="settingsSection" class="p-6 hidden">
+                    <div class="glass-dark rounded-xl p-6">
+                        <h3 class="text-xl font-bold mb-4">Site Settings</h3>
+                        <form id="settingsForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">WhatsApp Link</label>
+                                <input 
+                                    type="url" 
+                                    id="whatsappLink"
+                                    placeholder="https://wa.me/1234567890"
+                                    class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                >
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium mb-2">YouTube Link</label>
+                                <input 
+                                    type="url" 
+                                    id="youtubeLink"
+                                    placeholder="https://youtube.com/@digitoolify"
+                                    class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                >
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Telegram Link</label>
+                                <input 
+                                    type="url" 
+                                    id="telegramLink"
+                                    placeholder="https://t.me/digitoolify"
+                                    class="form-input w-full px-4 py-2 rounded-lg text-white"
+                                >
+                            </div>
+                            
+                            <button 
+                                type="submit"
+                                class="btn-primary px-6 py-2 rounded-lg font-semibold text-white"
+                            >
+                                <i class="fas fa-save mr-2"></i>Save Settings
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <script src="admin.js"></script>
+</body>
+</html>
